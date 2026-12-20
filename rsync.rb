@@ -1,52 +1,50 @@
 class Rsync < Formula
   desc "Utility that provides fast incremental file transfer"
   homepage "https://rsync.samba.org/"
-  url "https://rsync.samba.org/ftp/rsync/rsync-3.3.0.tar.gz"
-  mirror "https://mirrors.kernel.org/gentoo/distfiles/rsync-3.3.0.tar.gz"
-  mirror "https://www.mirrorservice.org/sites/rsync.samba.org/rsync-3.3.0.tar.gz"
-  sha256 "7399e9a6708c32d678a72a63219e96f23be0be2336e50fd1348498d07041df90"
+  url "https://github.com/RsyncProject/rsync/releases/download/v3.5.2/rsync-3.5.2.tar.gz"
+  mirror "https://rsync.samba.org/ftp/rsync/rsync-3.5.2.tar.gz"
+  sha256 "a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8"
   license "GPL-3.0-or-later"
+  compatibility_version 1
 
-  livecheck do
-    url "https://rsync.samba.org/ftp/rsync/?C=M&O=D"
-    regex(/href=.*?rsync[._-]v?(\d+(?:\.\d+)+)\.t/i)
+  bottle do
+    manifest_sha256 "c1bdc2029c8fa830d683dabdbe82a94cfdc65614696e8a5bb795b242ada58121"
+    sha256 cellar: :any, arm64_golden_gate: "1c0313039284937a72b2e44e40286a6feaa5bf8716e72a10715977113d3195b3"
+    sha256 cellar: :any, arm64_tahoe:       "f8626ce976d60f1e87cf3399d25344859a98a0bacdf28b9fd3db2ac64a0f9f9e"
+    sha256 cellar: :any, arm64_sequoia:     "3f7f5f7187f553064968ca84e685d18c78b4e9234f081ecf4a21ae799adc62b3"
+    sha256 cellar: :any, arm64_linux:       "73f795714ec7ca9873cbad34d11acd0040cfbfaa3157d941e2b8e2e8f3c7766d"
+    sha256 cellar: :any, x86_64_linux:      "8499e94370d38687576613c3db7f3f7129540a526857cf5ba0e06dc30864c185"
   end
 
-  depends_on "autoconf" => :build
-  depends_on "automake" => :build
+  depends_on "libidn2"
   depends_on "lz4"
-  depends_on "openssl@3"
+  depends_on "openssl@4"
   depends_on "popt"
   depends_on "xxhash"
   depends_on "zstd"
 
-  uses_from_macos "zlib"
-
-  # hfs-compression.diff has been marked by upstream as broken since 3.1.3
-  # and has not been reported fixed as of 3.2.7
-  patch do
-    url "https://download.samba.org/pub/rsync/src/rsync-patches-3.3.0.tar.gz"
-    mirror "https://www.mirrorservice.org/sites/rsync.samba.org/rsync-patches-3.3.0.tar.gz"
-    sha256 "3dd51cd88d25133681106f68622ebedbf191ab25a21ea336ba409136591864b0"
-    apply "patches/fileflags.diff"
+  on_linux do
+    depends_on "zlib-ng-compat"
   end
 
-  # workaround for https://github.com/RsyncProject/rsync/issues/479
   patch do
-    url "https://gist.githubusercontent.com/pmrowla/ca2d297227f3df72109e492d61994ad7/raw/d0569837ab8bc8b7eb568559d70337c7a1a7ba07/rsync-force-setattr.diff"
-    sha256 "6783bf8319a9c63c83ca4ca6d76559a30c1b48d5b92c0160c50ac2830aa08c15"
+    url "https://gist.githubusercontent.com/pmrowla/ca2d297227f3df72109e492d61994ad7/raw/8012664b675ad28b9f47b0d46a853cb635dbeceb/rsync-force-setattr.diff"
+    sha256 "89909f42586c02cdba5cc50d280aeb2461877c5f80ae5c9c46de05f40a92500a"
     apply "rsync-force-setattr.diff"
   end
+
+  deny_network_access!
 
   def install
     args = %W[
       --with-rsyncd-conf=#{etc}/rsyncd.conf
       --with-included-popt=no
       --with-included-zlib=no
+      --with-rrsync=yes
       --enable-ipv6
     ]
 
-    system "./configure", *std_configure_args, *args
+    system "./configure", *args, *std_configure_args
     system "make"
     system "make", "install"
   end
@@ -55,8 +53,8 @@ class Rsync < Formula
     mkdir "a"
     mkdir "b"
 
-    ["foo\n", "bar\n", "baz\n"].map.with_index do |s, i|
-      (testpath/"a/#{i + 1}.txt").write s
+    ["foo\n", "bar\n", "baz\n"].each.with_index(1) do |s, index|
+      (testpath/"a/#{index}.txt").write s
     end
 
     system bin/"rsync", "-artv", testpath/"a/", testpath/"b/"
